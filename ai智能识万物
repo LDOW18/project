@@ -1,0 +1,76 @@
+import requests
+import base64
+import os
+
+# ====================== 填写你的百度AI密钥 ======================
+API_KEY = "YR8qnVpfgxj8daeWOimD20g6"
+SECRET_KEY = "jQamENubQj5NRZtQ9Y3SqeeuDKWPS3Sf"
+# ================================================================
+
+# 百度接口地址
+TOKEN_URL = "https://aip.baidubce.com/oauth/2.0/token"
+API_URL = "https://aip.baidubce.com/rest/2.0/image-classify/v2/advanced_general"
+
+def get_access_token():
+    try:
+        params = {
+            "grant_type": "client_credentials",
+            "client_id": API_KEY,
+            "client_secret": SECRET_KEY
+        }
+        response = requests.post(TOKEN_URL, data=params, timeout=10)
+        return response.json().get("access_token")
+    except:
+        print("❌ 获取Token失败")
+        return None
+
+def recognize_image(image_path):
+    # 检查文件是否存在
+    if not os.path.exists(image_path):
+        print(f"❌ 图片不存在：{image_path}")
+        print("💡 请把图片放到与 main.py 同一文件夹下！")
+        return None
+
+    # 获取token
+    token = get_access_token()
+    if not token:
+        return None
+
+    # 读取图片并编码
+    try:
+        with open(image_path, "rb") as f:
+            image_base64 = base64.b64encode(f.read()).decode()
+    except:
+        print("❌ 图片读取失败")
+        return None
+
+    # 发送识别请求
+    data = {
+        "access_token": token,
+        "image": image_base64
+    }
+    headers = {"Content-Type": "application/x-www-form-urlencoded"}
+    result = requests.post(API_URL, data=data, headers=headers).json()
+
+    if "result" in result:
+        return result["result"]
+    else:
+        print("❌ 识别失败", result)
+        return None
+
+if __name__ == '__main__':
+
+    IMAGE_FILE = "test.jpg"
+    # ==========================================================
+
+    print("🔍 开始识别...")
+    res = recognize_image(IMAGE_FILE)
+
+    if res:
+        print("\n✅ 识别结果：")
+        print("-" * 40)
+        for i, item in enumerate(res[:5], 1):  # 显示前5个结果
+            name = item["keyword"]
+            score = float(item["score"])
+            if score > 0.1:
+                print(f"{i}. {name}  |  置信度：{score:.2%}")
